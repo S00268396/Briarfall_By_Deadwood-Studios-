@@ -5,6 +5,8 @@ public class ChaseStartTrigger : MonoBehaviour
     public GameObject chaserPrefab;
     public Transform[] spawnPoints;
 
+    [SerializeField] private GameObject enemyFollow;
+
     //Stops the ambush happening more than once
     private bool hasTriggered = false;
 
@@ -14,8 +16,14 @@ public class ChaseStartTrigger : MonoBehaviour
         {
             hasTriggered = true;
             SpawnChasers();
+
+            if (enemyFollow != null)
+            {
+                enemyFollow.SetActive(false);
+            }
         }
- 
+       
+
     }
 
     void SpawnChasers()
