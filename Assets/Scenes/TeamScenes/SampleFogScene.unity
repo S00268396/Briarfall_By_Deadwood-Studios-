@@ -692,14 +692,17 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5904722434222977879, guid: 38c14f320d2894e4fb794189327a30c6, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 665417034}
   m_SourcePrefab: {fileID: 100100000, guid: 38c14f320d2894e4fb794189327a30c6, type: 3}
 --- !u!114 &498569209 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 2870149634055754488, guid: 38c14f320d2894e4fb794189327a30c6, type: 3}
   m_PrefabInstance: {fileID: 498569208}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 665417025}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f86edc3255267ff40b091d1bbd72916f, type: 3}
@@ -1020,6 +1023,28 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 576341432}
   m_CullTransparentMesh: 1
+--- !u!1 &665417025 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5904722434222977879, guid: 38c14f320d2894e4fb794189327a30c6, type: 3}
+  m_PrefabInstance: {fileID: 498569208}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &665417034
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 665417025}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a02fda7d37fabd94788c159785977943, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StaminaBar
+  player: {fileID: 498569209}
+  staminaSlider: {fileID: 690866936}
+  maxStamina: 100
+  drainRate: 20
+  regenRate: 15
 --- !u!1 &690866934
 GameObject:
   m_ObjectHideFlags: 0
