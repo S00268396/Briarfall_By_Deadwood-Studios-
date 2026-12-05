@@ -1,59 +1,55 @@
 using UnityEngine;
 
+/// Toggles the inventory UI panel, cursor lock state, and player movement/camera controls.
 public class InventoryToggle : MonoBehaviour
 {
-    public GameObject inventoryPanel; // drag your inventory here
+    public GameObject inventoryPanel; // Drag your inventory panel here
 
     [Header("Player Scripts to Pause While Open")]
     public MonoBehaviour playerLook;
     public MonoBehaviour playerToolHandler;
     public MonoBehaviour playerMovement;
 
+    private InventoryDragHandler dragHandler;
     private bool isOpen = false;
 
     void Start()
     {
-        if( inventoryPanel != null )
-        {
-            inventoryPanel.SetActive( false ); //Ensure its starts closed
-        }
+        // Ensure inventory starts closed
+        inventoryPanel?.SetActive(false);
 
-        //Auto-find the player scripts on your Player object
+        // Cache the drag handler once at startup instead of searching for it in Update()
+        dragHandler = FindFirstObjectByType<InventoryDragHandler>();
+
+        // Auto-find player scripts on the Player object if not assigned in the Inspector
         PlayerToolHandler handler = FindFirstObjectByType<PlayerToolHandler>();
-        if( handler != null )
+        if (handler != null)
         {
             GameObject player = handler.gameObject;
-            if (playerLook == null) playerLook = player.GetComponent("PlayerLook") as MonoBehaviour;
-            if (playerToolHandler == null) playerToolHandler = handler;
-            if(playerMovement == null) playerMovement = player.GetComponent("PlayerMovement") as MonoBehaviour;
+            playerLook ??= player.GetComponent("PlayerLook") as MonoBehaviour;
+            playerToolHandler ??= handler;
+            playerMovement ??= player.GetComponent("PlayerMovement") as MonoBehaviour;
         }
     }
 
     void Update()
     {
-        //can add two inputs for the inventory open/closed
-        if(Input.GetKeyDown(KeyCode.I))
-        {
-            isOpen = !isOpen;
-            inventoryPanel.SetActive( isOpen );
+        if (!Input.GetKeyDown(KeyCode.I)) return;
 
-            //Unlock the mouse cursor when inventory is open
-            Cursor.visible = isOpen;
-            Cursor.lockState = isOpen? CursorLockMode.None : CursorLockMode.Locked;
+        isOpen = !isOpen;
+        inventoryPanel?.SetActive(isOpen);
 
+        // Unlock and show the mouse cursor when the inventory is open
+        Cursor.visible = isOpen;
+        Cursor.lockState = isOpen ? CursorLockMode.None : CursorLockMode.Locked;
 
-            //Pause camera look, weapon swinging, and movement while inventory is open
-            if (playerLook != null) playerLook.enabled = !isOpen;
-            if (playerToolHandler != null) playerToolHandler.enabled = !isOpen;
-            if (playerMovement != null) playerMovement.enabled = !isOpen;
+        // Pause camera look, tool usage, and movement while inventory is open
+        if (playerLook != null) playerLook.enabled = !isOpen;
+        if (playerToolHandler != null) playerToolHandler.enabled = !isOpen;
+        if (playerMovement != null) playerMovement.enabled = !isOpen;
 
-            //Cancel any unfinished drag if you close the inventory mid-drag
-            if(!isOpen)
-            {
-                InventoryManager invManager = FindFirstObjectByType<InventoryManager>();
-                if (invManager != null)
-                    invManager.CancelDrag();
-            }
-        }
+        // Cancel any unfinished item drag when closing the inventory
+        if (!isOpen)
+            dragHandler?.CancelDrag();
     }
 }

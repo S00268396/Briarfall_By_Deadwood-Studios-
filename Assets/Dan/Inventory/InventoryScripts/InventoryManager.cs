@@ -1,416 +1,139 @@
+using System;
 using System.Collections.Generic;
-using System.IO;
-using UnityEditor.Search;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;   
 
 public class InventoryManager : MonoBehaviour
 {
     public InventoryData InventoryData;
-    public ItemTable itemDatabase;
 
-    [Header("UI Slots")]
-    public Slot[] hotbarSlots;      // your 6 bottom hotbar slots
-    public Slot[] inventorySlots;   // your main inventory panel slots
+    [Header("Capacity")]
+    public int hotbarSize = 6;
+    public int mainBagSize = 12;
 
-    [Header("Drag & Drop UI")]
-    public Image dragIcon;      //Drag your DragItem UI Image here
+    public int TotalSlotCount => hotbarSize + mainBagSize;
 
-    [Header("Save Options")]
-    [Tooltip("ON: delete the saved inventory every time the game starts, so each run begins empty. Turn OFF to keep progress between runs.")]
-    public bool startFresh = true;
+    //Observer event: InventoryUI and any external listeners subscribe to this 
+    public event Action OnInventoryChanged;
 
-    private int dragFromIndex = -1;
-    private bool isDragging = false;
+    private InventorySaveSystem saveSystem;
+
+    void Awake() => saveSystem = GetComponent<InventorySaveSystem>();
 
     void Start()
     {
-        ValidateSlots();
-        AssignSlotIndices();
+        if (InventoryData == null) return;
 
-        // Make sure the data object exists
-        if (InventoryData != null)
-        {
-            if (InventoryData.Inventory == null)
-                InventoryData.Inventory = new Inventory(new List<InventoryItem>());
-            else if (InventoryData.Inventory.Items == null)
-                InventoryData.Inventory.Items = new List<InventoryItem>();
+        //Ensure the ScriptableObject container and item list exist
+        InventoryData.Inventory ??= new Inventory(new List<InventoryItem>());
+        InventoryData.Inventory.Items ??= new List<InventoryItem>();
 
-            // 1. wipe leftover "ghost" data from the Unity editor
-            InventoryData.Inventory.Items.Clear();
-            EnsureFixedSlotCount();
-        }
-
-        // 2. new game: delete the old save file. Otherwise: load it.
-        if (startFresh)
-        {
-            if (InventoryData != null)
-            {
-                string savePath = Path.Combine(Application.persistentDataPath, $"{InventoryData.name}.json");
-                if (File.Exists(savePath))
-                {
-                    File.Delete(savePath);
-                    Debug.Log("startFresh is on: old inventory save deleted.");
-                }
-            }
-        }
-        else
-        {
-            Load();
-        }
-
-        // 3. draw the UI
-        UpdateInventoryUI();
-    }
-
-    void Update()
-    {
-        HandleDragInput();
-    }
-
-    void AssignSlotIndices()
-    {
-        if (hotbarSlots != null)
-        {
-            for (int i = 0; i < hotbarSlots.Length; i++)
-                if (hotbarSlots[i] != null) hotbarSlots[i].slotIndex = i;
-        }
-
-        int offset = hotbarSlots != null ? hotbarSlots.Length : 0;
-        if (inventorySlots != null)
-        {
-            for (int i = 0; i < inventorySlots.Length; i++)
-                if (inventorySlots[i] != null) inventorySlots[i].slotIndex = offset + i;
-        }
-    }
-
-    //Ensures inventory.Items always has 18 slots
-    void EnsureFixedSlotCount()
-    {
-        if(inventorySlots == null ||  inventorySlots.Length == null) return;
-
-        int totalSlots = (hotbarSlots !=null ? hotbarSlots.Length :0) +
-                          (inventorySlots != null ? inventorySlots.Length : 0);
-
-        var items = InventoryData.Inventory.Items;
-        while (items.Count < totalSlots)
-            items.Add(new InventoryItem(null, 0));
-                        
-    }
-
-    // Logs exactly which slot references are broken so you don't have to hunt for them
-    void ValidateSlots()
-    {
-        var seen = new HashSet<Slot>();
-        CheckSlots(hotbarSlots, "hotbarSlots", seen);
-        CheckSlots(inventorySlots, "inventorySlots", seen);
-    }
-
-    void CheckSlots(Slot[] slots, string label, HashSet<Slot> seen)
-    {
-        if (slots == null || slots.Length == 0)
-        {
-            Debug.LogError($"{label} is empty. Assign slots or use 'Auto Assign Slots'.", this);
-            return;
-        }
-
-        for (int i = 0; i < slots.Length; i++)
-        {
-            if (slots[i] == null)
-                Debug.LogError($"{label}[{i}] is EMPTY. This is what stops later slots from drawing.", this);
-            else if (!seen.Add(slots[i]))
-                Debug.LogError($"{label}[{i}] ({slots[i].name}) is assigned more than once.", slots[i]);
-        }
-    }
-
-    public void Save()
-    {
-        if (InventoryData == null || InventoryData.Inventory == null)
-            return;
-
-        Inventory.Save save = InventoryData.Inventory.GetSave();
-        string json = JsonUtility.ToJson(save, true);
-        string savePath = Path.Combine(Application.persistentDataPath, $"{InventoryData.name}.json");
-
-        File.WriteAllText(savePath, json);   // this line was missing before
-    }
-
-    public void Load()
-    {
-        if (InventoryData == null || itemDatabase == null)
-        {
-            Debug.LogWarning("InventoryData or ItemDatabase is missing on the InventoryManager!");
-            return;
-        }
-
-        string savePath = Path.Combine(Application.persistentDataPath, $"{InventoryData.name}.json");
-
-        // if the file doesn't exist (first playthrough), stop loading
-        if (!File.Exists(savePath))
-        {
-            Debug.Log("No save file found. Starting with default inventory");
-            return;
-        }
-
-        string json = File.ReadAllText(savePath);
-        Inventory.Save save = JsonUtility.FromJson<Inventory.Save>(json);
-
-        if (save == null || save.Items == null)
-            return;
-
-        List<InventoryItem> items = new List<InventoryItem>();
-
-        foreach (var savedItem in save.Items)
-        {
-            //Keep empty slots in their saved positions
-            if(string.IsNullOrEmpty(savedItem.ID))
-            {
-                items.Add(new InventoryItem(null, 0));
-                continue;
-            }
-
-            BaseTemData data = itemDatabase.Find(savedItem.ID);
-            if (data != null)
-                items.Add(new InventoryItem(data, savedItem.CurrentStackSize));
-            else
-                items.Add(new InventoryItem(null, 0));
-        }
-
-        InventoryData.Inventory = new Inventory(items);
+        //Wipe any leftover data from previous editor play sessions and pad out empty slots
+        InventoryData.Inventory.Items.Clear();
         EnsureFixedSlotCount();
-        Debug.Log("Inventory loaded successfully.");
+
+        //Load saved items (or wipe old save if startFresh is enabled) and draw initial UI
+        saveSystem?.Initialize(this);
+        NotifyChanged(autoSave: false);
     }
 
-    //-------------------------------------------------------------
-    //1. PICKUPROUTING (Tools -> Hotbar, Other Items -> Main Bag)
-    //-------------------------------------------------------------
+    //Pads the item list with empty slots so its count always matches TotalSlotCount.
+    public void EnsureFixedSlotCount()
+    {
+        var items = InventoryData?.Inventory?.Items;
+        if (items == null) return;
+
+        while (items.Count < TotalSlotCount)
+            items.Add(new InventoryItem(null, 0));
+    }
+
+    //Routes picked-up items: tools prioritize the hotbar, which regular items prioritize the main bag
     public void AddItem(BaseTemData itemToAdd, int amount)
     {
-        if (itemToAdd == null || InventoryData == null || InventoryData.Inventory == null)
-            return;
+        if (itemToAdd == null || amount <= 0 || InventoryData?.Inventory == null) return;
 
         EnsureFixedSlotCount();
-        int remaining = amount;
-        int hotbarCount = hotbarSlots.Length;
-        int totalSlotCount = hotbarCount + inventorySlots.Length;
 
-       if(itemToAdd.isTool)
-        {
-            //Tools check hotbar (0..5) first, then Main Inventory(6..17)
-            remaining = TryFillRange(itemToAdd, remaining, 0, hotbarCount);
-            if (remaining > 0)
-                remaining = TryFillRange(itemToAdd, remaining, hotbarCount, totalSlotCount);
-        }
-       else
-        {
-            //Normal items check Main Inventory(6..17) first, then Hotbar(0..5)
-            remaining = TryFillRange(itemToAdd, remaining, hotbarCount, totalSlotCount);
-            if(remaining > 0)
-                remaining = TryFillRange(itemToAdd, remaining, 0,  totalSlotCount);
-        }
+        //Pick primary and fallback slot index ranges based on whether the item is a tool
+        var (firstStart, firstEnd, secondStart, secondEnd) = itemToAdd.isTool
+            ? (0, hotbarSize, hotbarSize, TotalSlotCount)
+            : (hotbarSize, TotalSlotCount, 0, hotbarSize);
 
-        if (remaining > 0)
-            Debug.Log("Inventory is Full!");
+        //try preferred storage area first, then spill over into the secondary area
+        int remaining = TryFillRange(itemToAdd, amount, firstStart, firstEnd);
+        remaining = TryFillRange(itemToAdd, remaining, secondStart, secondEnd);
 
-        if(remaining < amount)
-        {
-            UpdateInventoryUI();
-            Save();
-        }
+        if (remaining > 0) Debug.Log("Inventory is Full!");
+        if (remaining < amount) NotifyChanged();
     }
 
+    //two-pass fill: tops up existing stacks before claiming empty slots
     private int TryFillRange(BaseTemData itemToAdd, int remaining, int startIndex, int endIndex)
     {
+        if (remaining <= 0) return 0;
         var items = InventoryData.Inventory.Items;
 
-        //First pass: top up exisitng stacks in this range
-        for(int i = startIndex; i < endIndex; i++)
+        // 1. Top up existing stacks
+        for (int i = startIndex; i < endIndex && remaining > 0; i++)
         {
-            if (!items[i].isEmpty && items[i].Item == itemToAdd && items[i].CurrentStackSize < itemToAdd.MaxStackSize)
-            {
-                int spaceLeft = itemToAdd.MaxStackSize - items[i].CurrentStackSize;
-                int amountToAdd = Mathf.Min(spaceLeft, remaining);
+            if (items[i].isEmpty || items[i].Item != itemToAdd) continue;
 
-                items[i].CurrentStackSize += amountToAdd;
-                remaining -= amountToAdd;
-
-                if (remaining <= 0)
-                    return 0;
-            }
+            int add = Mathf.Min(itemToAdd.MaxStackSize - items[i].CurrentStackSize, remaining);
+            items[i].CurrentStackSize += add;
+            remaining -= add;
         }
 
-        //Second pass: place into the first empty slot in this range
-        for(int i = startIndex; i < endIndex; i++)
+        // 2. Place into empty slots
+        for (int i = startIndex; i < endIndex && remaining > 0; i++)
         {
-            if (items[i].isEmpty)
-            {
-                int stack = Mathf.Min(Mathf.Max(1, itemToAdd.MaxStackSize), remaining);
-                items[i] = new InventoryItem(itemToAdd, stack);
-                remaining -= stack;
+            if (!items[i].isEmpty) continue;
 
-                if(remaining <= 0)
-                    return 0;
-            }
+            int stack = Mathf.Min(Mathf.Max(1, itemToAdd.MaxStackSize), remaining);
+            items[i] = new InventoryItem(itemToAdd, stack);
+            remaining -= stack;
         }
 
         return remaining;
     }
 
-    // ---------------------------------------------------------
-    // 2. DRAG, SWAP, AND STACK LOGIC
-    // ---------------------------------------------------------
-    private void HandleDragInput()
+    //Moves, swaps or merge two inventory slots by index.
+    public void MoveOrSwapItems(int fromIndex, int toIndex)
     {
-        if (InventoryData?.Inventory?.Items == null || Cursor.lockState == CursorLockMode.Locked)
-            return;
+        var items = InventoryData?.Inventory?.Items;
+        bool invalid = items == null || fromIndex == toIndex
+            || fromIndex < 0 || fromIndex >= items.Count
+            || toIndex < 0 || toIndex >= items.Count;
 
-        var items = InventoryData.Inventory.Items;
+        if (invalid) return;
 
-        if (Input.GetMouseButtonDown(0))
-            TryBeginDrag(items);
-
-        if (isDragging && dragIcon != null)
-            dragIcon.transform.position = Input.mousePosition;
-
-        if (Input.GetMouseButtonUp(0) && isDragging)
-            TryEndDrag(items);
-    }
-
-    private void TryBeginDrag(List<InventoryItem> items)
-    {
-        Slot hovered = GethoveredSlot();
-        if (hovered == null || hovered.slotIndex < 0 || hovered.slotIndex >= items.Count)
-            return;
-
-        InventoryItem clickedItem = items[hovered.slotIndex];
-        if (clickedItem.isEmpty)
-            return;
-
-        dragFromIndex = hovered.slotIndex;
-        isDragging = true;
-
-        if (dragIcon == null)
-        {
-            Debug.LogWarning("Drag Icon is not assigned on InventoryManager!", this);
-            return;
-        }
-
-        dragIcon.sprite = clickedItem.Item.Icon;
-        dragIcon.color = new Color(1f, 1f, 1f, 0.6f);
-        dragIcon.transform.SetAsLastSibling();
-        dragIcon.enabled = true;
-    }
-
-    private void TryEndDrag(List<InventoryItem> items)
-    {
-        Slot hovered = GethoveredSlot();
-        if (hovered != null && hovered.slotIndex >= 0 && hovered.slotIndex < items.Count)
-            HandleDrop(dragFromIndex, hovered.slotIndex);
-
-        CancelDrag();
-    }
-
-    public void CancelDrag()
-    {
-        if(dragIcon != null)
-            dragIcon.enabled = false;
-        dragFromIndex = -1;
-        isDragging = false;
-    }
-
-    private Slot GethoveredSlot()
-    {
-        if (EventSystem.current != null)
-        {
-            PointerEventData pointerData = new PointerEventData(EventSystem.current)
-            {
-                position = Input.mousePosition
-            };
-
-            List<RaycastResult> results = new List<RaycastResult>();
-            EventSystem.current.RaycastAll(pointerData, results);
-
-            foreach (RaycastResult hit in results)
-            {
-                Slot[] slots = hit.gameObject.GetComponentsInParent<Slot>();
-                if (slots != null && slots.Length > 0)
-                    return slots[slots.Length - 1];
-            }
-        }
-        return null;
-    }
-
-    private void HandleDrop(int fromIndex, int toIndex)
-    {
-        if (fromIndex == toIndex) return;
-
-        var items = InventoryData.Inventory.Items;
-        var fromItem = items[fromIndex];
-        var toItem = items[toIndex];
-
-        // Case 1: Target slot is empty -> Move item
-        if (toItem.isEmpty)
-        {
-            items[toIndex] = fromItem;
-            items[fromIndex] = new InventoryItem(null, 0);
-        }
-        // Case 2: Target slot holds the same item -> Stack up to MaxStackSize
-        else if (toItem.Item == fromItem.Item)
-        {
-            int spaceLeft = toItem.Item.MaxStackSize - toItem.CurrentStackSize;
-            if (spaceLeft > 0)
-            {
-                int moveAmount = Mathf.Min(spaceLeft, fromItem.CurrentStackSize);
-                toItem.CurrentStackSize += moveAmount;
-                fromItem.CurrentStackSize -= moveAmount;
-
-                if (fromItem.CurrentStackSize <= 0)
-                    items[fromIndex] = new InventoryItem(null, 0);
-            }
-        }
-        // Case 3: Target slot holds a different item -> Swap them
+        //merged stacks if items match: otherwise swap slots 
+        if (!items[toIndex].isEmpty && items[toIndex].Item == items[fromIndex].Item)
+            StackItems(items, fromIndex, toIndex);
         else
-        {
-            items[toIndex] = fromItem;
-            items[fromIndex] = toItem;
-        }
+            (items[toIndex], items[fromIndex]) = (items[fromIndex], items[toIndex]);
 
-        UpdateInventoryUI();
-        Save();
+        NotifyChanged();
     }
 
-    // ---------------------------------------------------------
-    // 3. REFRESH UI SLOTS (Hotbar = 0..5, Inventory = 6..17)
-    // ---------------------------------------------------------
-    public void UpdateInventoryUI()
+    //Transfers as much of fromIndex's stack into toIndex as MaxStackSize allows
+    private void StackItems(List<InventoryItem> items, int fromIndex, int toIndex)
     {
-        if (InventoryData == null || InventoryData.Inventory == null)
-            return;
+        int moveAmount = Mathf.Min(
+            items[toIndex].Item.MaxStackSize - items[toIndex].CurrentStackSize,
+            items[fromIndex].CurrentStackSize
+        );
 
-        EnsureFixedSlotCount();
-        var items = InventoryData.Inventory.Items;
+        items[toIndex].CurrentStackSize += moveAmount;
+        items[fromIndex].CurrentStackSize -= moveAmount;
 
-        RefreshSlots(hotbarSlots, items, 0);
-        RefreshSlots(inventorySlots, items, hotbarSlots.Length);
+        //clear the source slot if its entire stack moved over
+        if (items[fromIndex].CurrentStackSize <= 0)
+            items[fromIndex] = new InventoryItem(null, 0);
     }
 
-    void RefreshSlots(Slot[] slots, List<InventoryItem> items, int startOffset)
+    //notifies UI listeners to redraw and optionally writes the current state to disk.
+    public void NotifyChanged(bool autoSave = true)
     {
-        if (slots == null)
-            return;
-
-        for (int i = 0; i < slots.Length; i++)
-        {
-            if (slots[i] == null)
-                continue;
-
-            int dataIndex = startOffset + i;
-            InventoryItem itemToDraw = (dataIndex < items.Count && !items[dataIndex].isEmpty)
-                ? items[dataIndex]
-                : null;
-
-            slots[i].UpdateSlot(itemToDraw);
-        }
+        OnInventoryChanged?.Invoke();
+        if (autoSave) saveSystem?.Save(InventoryData);
     }
 }

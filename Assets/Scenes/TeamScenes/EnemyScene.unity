@@ -4401,6 +4401,9 @@ GameObject:
   m_Component:
   - component: {fileID: 1094439856}
   - component: {fileID: 1094439857}
+  - component: {fileID: 1094439860}
+  - component: {fileID: 1094439859}
+  - component: {fileID: 1094439858}
   m_Layer: 0
   m_Name: InventoryManager
   m_TagString: Untagged
@@ -4436,7 +4439,33 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InventoryManager
   InventoryData: {fileID: 11400000, guid: 4af311d420b1a174692876ae38d904e9, type: 2}
-  itemDatabase: {fileID: 11400000, guid: 7e06fc06814246f48bc8adc06a55c593, type: 2}
+  hotbarSize: 6
+  mainBagSize: 12
+--- !u!114 &1094439858
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1094439854}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee5523dc40d8b364cb68eb4224da3bec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InventoryDragHandler
+  dragIcon: {fileID: 1406099987}
+--- !u!114 &1094439859
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1094439854}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd575a9933bc7a14188defdcc578e167, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InventoryUI
   hotbarSlots:
   - {fileID: 873954299}
   - {fileID: 1626909416}
@@ -4457,7 +4486,19 @@ MonoBehaviour:
   - {fileID: 957586776}
   - {fileID: 540387315}
   - {fileID: 1579776383}
-  dragIcon: {fileID: 1406099987}
+--- !u!114 &1094439860
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1094439854}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e07a2d4780806a44b026c654901a907, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InventorySaveSystem
+  itemDatabase: {fileID: 11400000, guid: 7e06fc06814246f48bc8adc06a55c593, type: 2}
   startFresh: 1
 --- !u!1001 &1115758012
 PrefabInstance:
@@ -7725,7 +7766,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3731095390187986728, guid: 04054a3651be51d4193414f850cf6bde, type: 3}
       propertyPath: m_Name
-      value: UNS_Spruce_02
+      value: DanTrees
       objectReference: {fileID: 0}
     - target: {fileID: 3731095390187986728, guid: 04054a3651be51d4193414f850cf6bde, type: 3}
       propertyPath: m_Layer
